@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102e27">
+  <title>Atlas Sports Hall - Morocco 2030</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --cream: #f5f2e9;
+      --gold: #e8c486;
+      --clay: #c65e3b;
+      --forest: #153d32;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { background: #0b1713; color: white; font-family: Arial, sans-serif; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+    .topbar {
+      position: fixed; z-index: 20; top: 18px; left: 18px; right: 18px;
+      display: flex; align-items: center; justify-content: space-between; pointer-events: none;
+    }
+    .brand, .back {
+      pointer-events: auto; color: white; text-decoration: none;
+      border: 1px solid rgba(255,255,255,.22); background: rgba(16,46,39,.82);
+      backdrop-filter: blur(10px);
+    }
+    .brand { padding: 10px 14px; font-family: Georgia, serif; font-size: 15px; }
+    .brand span { color: var(--gold); }
+    .back { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; font-size: 20px; }
+
+    .crosshair {
+      position: fixed; z-index: 12; left: 50%; top: 50%;
+      width: 8px; height: 8px; margin: -4px 0 0 -4px;
+      border: 1px solid rgba(255,255,255,.85); border-radius: 50%;
+      box-shadow: 0 0 0 3px rgba(0,0,0,.12); pointer-events: none;
+    }
+    .prompt {
+      position: fixed; z-index: 13; left: 50%; bottom: 42px; transform: translateX(-50%);
+      min-width: 280px; padding: 11px 16px; border: 1px solid rgba(232,196,134,.35);
+      background: rgba(10,29,23,.92); border-radius: 4px; text-align: center;
+      font-size: 13px; opacity: 0; transition: opacity .15s ease;
+    }
+    .prompt.visible { opacity: 1; }
+    .prompt b { color: var(--gold); }
+
+    .intro {
+      position: fixed; z-index: 30; inset: 0; display: grid; place-items: center;
+      background: radial-gradient(circle at 50% 35%, rgba(44,91,75,.35), rgba(7,20,16,.96));
+      transition: opacity .4s ease, visibility .4s ease;
+    }
+    .intro.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .intro-card {
+      width: min(520px, calc(100% - 36px)); padding: 38px;
+      border: 1px solid rgba(232,196,134,.28); background: rgba(16,46,39,.94);
+      box-shadow: 0 30px 100px rgba(0,0,0,.35); text-align: center;
+    }
+    .intro-card .kicker { color: var(--gold); font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
+    .intro-card h1 { margin: 12px 0 10px; font: 500 44px/1 Georgia, serif; }
+    .intro-card p { max-width: 420px; margin: 0 auto 24px; color: rgba(255,255,255,.72); line-height: 1.55; }
+    .enter {
+      min-width: 190px; height: 48px; border: 0; background: var(--cream); color: var(--forest);
+      font-weight: 800; cursor: pointer;
+    }
+    .enter:hover { background: var(--gold); }
+    .controls { margin-top: 16px; color: rgba(255,255,255,.48); font-size: 12px; }
+
+    .fact-panel {
+      position: fixed; z-index: 25; right: 18px; top: 82px; width: min(360px, calc(100% - 36px));
+      max-height: calc(100% - 110px); overflow: auto;
+      padding: 22px; border: 1px solid rgba(232,196,134,.24);
+      background: rgba(16,46,39,.96); backdrop-filter: blur(14px);
+      transform: translateX(calc(100% + 30px)); transition: transform .25s ease;
+    }
+    .fact-panel.open { transform: translateX(0); }
+    .fact-panel .eyebrow { color: var(--gold); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; }
+    .fact-panel h2 { margin: 8px 40px 10px 0; font: 500 30px/1.08 Georgia, serif; }
+    .fact-panel p { color: rgba(255,255,255,.78); font-size: 14px; line-height: 1.65; }
+    .close-panel {
+      position: absolute; top: 12px; right: 12px; width: 32px; height: 32px;
+      border: 1px solid rgba(255,255,255,.18); border-radius: 50%; background: transparent;
+      color: white; cursor: pointer;
+    }
+    .panel-stat { display: inline-block; margin-top: 6px; padding: 7px 9px; border-left: 2px solid var(--clay); color: var(--gold); font-size: 12px; }
+    .photo-credit { display: block; margin-top: 14px; color: rgba(255,255,255,.62); font-size: 11px; line-height: 1.5; }
+    .photo-credit a { color: var(--gold); }
+    .hud {
+      position: fixed; z-index: 15; left: 18px; bottom: 18px;
+      color: rgba(255,255,255,.58); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    }
+    .loading {
+      position: fixed; z-index: 40; inset: 0; display: grid; place-items: center;
+      background: #102e27; transition: opacity .3s ease;
+    }
+    .loading.done { opacity: 0; pointer-events: none; }
+    .mobile-controls { display: none; }
+    @media (max-width: 720px) {
+      .intro-card { padding: 28px 20px; }
+      .intro-card h1 { font-size: 36px; }
+      .hud { display: none; }
+      .mobile-controls { display: block; }
+      .move-pad {
+        position: fixed; z-index: 18; left: 18px; bottom: 20px; width: 118px; height: 118px;
+        border-radius: 50%; background: rgba(16,46,39,.42); border: 1px solid rgba(255,255,255,.12);
+      }
+      .move-pad button {
+        position: absolute; width: 44px; height: 44px; border: 0; border-radius: 50%;
+        background: rgba(245,242,233,.16); color: white; font-size: 18px;
+      }
+      .move-up { left: 37px; top: 4px; }
+      .move-down { left: 37px; bottom: 4px; }
+      .move-left { left: 4px; top: 37px; }
+      .move-right { right: 4px; top: 37px; }
+      .mobile-look { position: fixed; z-index: 18; right: 18px; bottom: 28px; width: 96px; height: 96px; border: 1px solid rgba(255,255,255,.12); border-radius: 50%; background: rgba(16,46,39,.42); }
+      .prompt { bottom: 150px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="loading" id="loading">Preparing the hall...</div>
+
+  <div class="topbar">
+    <a class="brand" href="index.html" aria-label="Return to Morocco 2030"><span>ATLAS</span> / Sports Hall</a>
+    <a class="back" href="index.html" aria-label="Back to home">x</a>
+  </div>
+
+  <div class="crosshair" aria-hidden="true"></div>
+  <div class="prompt" id="prompt"><b>E</b> <span>View exhibit</span></div>
+
+  <section class="intro" id="intro" aria-label="Sports hall introduction">
+    <div class="intro-card">
+      <div class="kicker">Interactive archive · 1956—2030</div>
+      <h1>Atlas Sports Hall</h1>
+      <p>Walk through Morocco's sporting story. Explore the milestones, meet the champions and discover the moments that moved a nation.</p>
+      <button class="enter" id="enter">Enter the hall</button>
+      <div class="controls">W A S D to move · Mouse to look · E to explore exhibits</div>
+    </div>
+  </section>
+
+  <aside class="fact-panel" id="factPanel" aria-live="polite">
+    <button class="close-panel" id="closePanel" aria-label="Close exhibit">x</button>
+    <div class="eyebrow" id="factYear">Atlas archive</div>
+    <h2 id="factTitle"></h2>
+    <p id="factText"></p>
+    <span class="panel-stat" id="factStat"></span>
+    <small class="photo-credit" id="photoCredit"></small>
+  </aside>
+
+  <div class="hud" id="hud">Hall 01 · Enter to enable mouse</div>
+
+  <div class="mobile-controls" aria-label="Movement controls">
+    <div class="move-pad">
+      <button class="move-up" data-move="forward" aria-label="Move forward">^</button>
+      <button class="move-down" data-move="backward" aria-label="Move backward">v</button>
+      <button class="move-left" data-move="left" aria-label="Move left">&lt;</button>
+      <button class="move-right" data-move="right" aria-label="Move right">&gt;</button>
+    </div>
+    <div class="mobile-look" id="mobileLook" aria-label="Drag to look"></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js";
+    import { PointerLockControls } from "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/PointerLockControls.js";
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x9eb49f);
+    scene.fog = new THREE.Fog(0x9eb49f, 18, 48);
+
+    const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(0, 1.65, 15);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.prepend(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xfff4d6, 0x18372d, 2.2));
+    const sun = new THREE.DirectionalLight(0xffe0a3, 2.5);
+    sun.position.set(-12, 18, 8);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    scene.add(sun);
+
+    const paleTile = new THREE.MeshStandardMaterial({ color: 0xe7dfca, roughness: 0.82 });
+    const warmTile = new THREE.MeshStandardMaterial({ color: 0xcdbb96, roughness: 0.82 });
+    const tileSize = 2;
+    for (let ix = -5; ix <= 5; ix++) {
+      for (let iz = -9; iz <= 8; iz++) {
+        const tile = new THREE.Mesh(
+          new THREE.PlaneGeometry(tileSize - 0.025, tileSize - 0.025),
+          (ix + iz) % 2 === 0 ? paleTile : warmTile
+        );
+        tile.rotation.x = -Math.PI / 2;
+        tile.position.set(ix * tileSize, 0.008, iz * tileSize);
+        tile.receiveShadow = true;
+        scene.add(tile);
+      }
+    }
+
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xeee8d8, roughness: 0.72 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x153d32, roughness: 0.55 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd7ad64, roughness: 0.4 });
+    const clayMat = new THREE.MeshStandardMaterial({ color: 0xc65e3b, roughness: 0.62 });
+
+    function wall(x, z, w, d) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 4.5, d), wallMat);
+      mesh.position.set(x, 2.25, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      colliders.push({ minX: x - w / 2 - 0.45, maxX: x + w / 2 + 0.45, minZ: z - d / 2 - 0.45, maxZ: z + d / 2 + 0.45 });
+    }
+
+    const colliders = [];
+    wall(0, -17.7, 22, 1);
+    wall(0, 17.7, 22, 1);
+    wall(-10.7, 0, 1, 36);
+    wall(10.7, 0, 1, 36);
+
+    const pilasterMat = new THREE.MeshStandardMaterial({ color: 0xf4eedc, roughness: 0.68 });
+    for (const z of [-14, -7, 0, 7, 14]) {
+      for (const x of [-10.15, 10.15]) {
+        const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.25, 4.5, 0.8), pilasterMat);
+        pilaster.position.set(x, 2.25, z);
+        pilaster.castShadow = true;
+        pilaster.receiveShadow = true;
+        scene.add(pilaster);
+
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 1.05), goldMat);
+        base.position.set(x, 0.09, z);
+        scene.add(base);
+      }
+    }
+
+    const ceilingMat = new THREE.MeshStandardMaterial({ color: 0xeee7d4, roughness: 0.72, side: THREE.DoubleSide });
+    const ceiling = new THREE.Mesh(new THREE.BoxGeometry(22, 0.12, 36), ceilingMat);
+    ceiling.position.y = 5.1;
+    scene.add(ceiling);
+
+    const skylightMat = new THREE.MeshStandardMaterial({
+      color: 0xddeaf0,
+      roughness: 0.18,
+      metalness: 0.05,
+      emissive: 0xbad2d7,
+      emissiveIntensity: 0.32
+    });
+    for (const z of [-12, -4, 4, 12]) {
+      const skylight = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.08, 5.2), skylightMat);
+      skylight.position.set(0, 5.17, z);
+      scene.add(skylight);
+
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(5.15, 0.14, 0.12), darkMat);
+      rail.position.set(0, 5.28, z - 2.65);
+      scene.add(rail);
+      const railFar = rail.clone();
+      railFar.position.z = z + 2.65;
+      scene.add(railFar);
+    }
+
+    for (const z of [-13.8, -8.2, -2.6, 3, 8.6, 14.2]) {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(20.8, 0.18, 0.16), goldMat);
+      beam.position.set(0, 5.05, z);
+      scene.add(beam);
+    }
+
+    const endPortal = new THREE.Mesh(
+      new THREE.TorusGeometry(4.1, 0.32, 12, 48, Math.PI),
+      goldMat
+    );
+    endPortal.position.set(0, 4.15, -17.05);
+    endPortal.rotation.z = 0;
+    scene.add(endPortal);
+
+    for (const x of [-4.1, 4.1]) {
+      const portalColumn = new THREE.Mesh(new THREE.BoxGeometry(0.65, 3.45, 0.65), pilasterMat);
+      portalColumn.position.set(x, 1.725, -17.2);
+      portalColumn.castShadow = true;
+      scene.add(portalColumn);
+    }
+
+    function drawExhibitArt(ctx, art) {
+      ctx.save();
+      ctx.translate(800, 420);
+      ctx.fillStyle = "#214b3d";
+      ctx.fillRect(-200, -230, 390, 470);
+      ctx.strokeStyle = "rgba(232,196,134,.62)";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(-184, -212, 358, 434);
+
+      if (art === "photo") {
+        ctx.fillStyle = "#e8c486";
+        ctx.font = "700 20px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("ARCHIVE PHOTOGRAPH", 0, 0);
+        ctx.textAlign = "left";
+        ctx.restore();
+        return;
+      }
+
+      if (art === "foundation") {
+        ctx.fillStyle = "#37654f";
+        ctx.fillRect(-150, -145, 300, 290);
+        ctx.strokeStyle = "#f5f2e9"; ctx.lineWidth = 4;
+        ctx.strokeRect(-125, -120, 250, 240);
+        ctx.beginPath(); ctx.moveTo(0, -120); ctx.lineTo(0, 120); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 42, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeRect(-125, -66, 42, 132);
+        ctx.strokeRect(83, -66, 42, 132);
+        for (const [x, y] of [[-72, -58], [70, -58], [-72, 58], [70, 58], [0, -77], [0, 77]]) {
+          ctx.fillStyle = "#c65e3b";
+          ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = "#f5f2e9";
+        ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#153d32"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.stroke();
+      } else if (art === "trophy") {
+        ctx.fillStyle = "#e8c486";
+        ctx.beginPath();
+        ctx.moveTo(-72, -130); ctx.lineTo(72, -130); ctx.lineTo(52, 4);
+        ctx.quadraticCurveTo(0, 62, -52, 4); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "#e8c486"; ctx.lineWidth = 18;
+        ctx.beginPath(); ctx.arc(-84, -78, 42, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(84, -78, 42, Math.PI / 2, -Math.PI / 2); ctx.stroke();
+        ctx.fillRect(-12, 54, 24, 76);
+        ctx.fillRect(-78, 132, 156, 24);
+        ctx.fillStyle = "#c65e3b";
+        ctx.beginPath(); ctx.arc(0, -38, 18, 0, Math.PI * 2); ctx.fill();
+      } else if (art === "stadium" || art === "qatar") {
+        ctx.fillStyle = "#e8c486";
+        ctx.beginPath(); ctx.ellipse(0, 70, 165, 80, 0, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = "#153d32";
+        ctx.beginPath(); ctx.ellipse(0, 70, 132, 54, 0, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = "#c65e3b";
+        for (let i = -4; i <= 4; i++) {
+          ctx.beginPath(); ctx.arc(i * 29, 34 + Math.abs(i) * 5, 7, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.strokeStyle = "#f5f2e9"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.ellipse(0, 80, 118, 38, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-118, 80); ctx.lineTo(118, 80); ctx.stroke();
+        ctx.fillStyle = "#f5f2e9";
+        ctx.beginPath(); ctx.arc(0, 184, 28, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#153d32"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 184, 13, 0, Math.PI * 2); ctx.stroke();
+      } else if (art === "flags") {
+        const flags = [-130, 0, 130];
+        flags.forEach(x => {
+          ctx.fillStyle = "#e8c486";
+          ctx.fillRect(x - 3, -120, 6, 290);
+        });
+        ctx.fillStyle = "#c65e3b";
+        ctx.fillRect(-127, -115, 82, 52);
+        ctx.fillStyle = "#153d32";
+        ctx.beginPath();
+        for (let point = 0; point < 10; point++) {
+          const angle = -Math.PI / 2 + point * Math.PI / 5;
+          const radius = point % 2 === 0 ? 13 : 6;
+          const px = -86 + Math.cos(angle) * radius;
+          const py = -89 + Math.sin(angle) * radius;
+          if (point === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.fill();
+
+        ctx.fillStyle = "#006600";
+        ctx.fillRect(3, -115, 33, 52);
+        ctx.fillStyle = "#ff0000";
+        ctx.fillRect(36, -115, 49, 52);
+        ctx.fillStyle = "#ffcc00";
+        ctx.beginPath(); ctx.arc(42, -89, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ff0000";
+        ctx.fillRect(133, -115, 82, 13);
+        ctx.fillStyle = "#f1bf00";
+        ctx.fillRect(133, -102, 82, 26);
+        ctx.fillStyle = "#ff0000";
+        ctx.fillRect(133, -76, 82, 13);
+        ctx.fillStyle = "#e8c486";
+        ctx.font = "700 20px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("ONE TOURNAMENT · THREE HOSTS", 0, 207);
+      } else if (art === "supporters") {
+        ctx.fillStyle = "#e8c486";
+        ctx.beginPath(); ctx.arc(0, 18, 116, Math.PI, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#153d32";
+        ctx.beginPath(); ctx.arc(0, 18, 86, Math.PI, Math.PI * 2); ctx.fill();
+        for (let i = -4; i <= 4; i++) {
+          const x = i * 36;
+          const y = 55 + Math.abs(i) * 8;
+          ctx.fillStyle = i % 2 ? "#c65e3b" : "#f5f2e9";
+          ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2); ctx.fill();
+          ctx.fillRect(x - 9, y + 13, 18, 66);
+          ctx.strokeStyle = "#e8c486"; ctx.lineWidth = 7;
+          ctx.beginPath(); ctx.moveTo(x - 4, y + 20); ctx.lineTo(x - 28, y - 10); ctx.stroke();
+        }
+        ctx.fillStyle = "#e8c486";
+        ctx.font = "700 22px Georgia";
+        ctx.textAlign = "center";
+        ctx.fillText("A NATION UNITED", 0, 190);
+      } else {
+        ctx.fillStyle = "#f5f2e9";
+        ctx.fillRect(-150, -135, 300, 180);
+        ctx.strokeStyle = "#e8c486"; ctx.lineWidth = 4;
+        ctx.strokeRect(-150, -135, 300, 180);
+        ctx.fillStyle = "#c65e3b";
+        ctx.fillRect(-150, -135, 100, 180);
+        ctx.fillStyle = "#153d32";
+        ctx.fillRect(-50, -135, 100, 180);
+        ctx.fillStyle = "#e8c486";
+        ctx.fillRect(50, -135, 100, 180);
+        ctx.strokeStyle = "rgba(245,242,233,.82)"; ctx.lineWidth = 5;
+        ctx.strokeRect(-128, -111, 256, 132);
+        ctx.beginPath(); ctx.arc(0, -45, 28, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-128, -45); ctx.lineTo(128, -45); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, -45, 72, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+        ctx.fillStyle = "#e8c486";
+        ctx.beginPath(); ctx.arc(0, 126, 48, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#153d32"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-42, 126); ctx.lineTo(42, 126); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, 84); ctx.lineTo(0, 168); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 126, 22, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function textCanvas(exhibit) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1024; canvas.height = 768;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#153d32";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = "#d7ad64";
+      ctx.lineWidth = 12;
+      ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
+      ctx.fillStyle = "#c65e3b";
+      ctx.fillRect(28, 28, 16, canvas.height - 56);
+
+      ctx.fillStyle = "#e8c486";
+      ctx.font = "700 26px Arial";
+      ctx.textAlign = "left";
+      ctx.fillText(exhibit.subtitle.toUpperCase(), 76, 82);
+      ctx.textAlign = "right";
+      ctx.font = "700 32px Georgia";
+      ctx.fillText(exhibit.year, 960, 82);
+      ctx.textAlign = "left";
+
+      ctx.fillStyle = "#f8f5ed";
+      ctx.font = "700 46px Georgia";
+      const titleWords = exhibit.title.split(" ");
+      let titleLine = "", titleY = 156;
+      for (const word of titleWords) {
+        const next = titleLine ? `${titleLine} ${word}` : word;
+        if (ctx.measureText(next).width > 480 && titleLine) {
+          ctx.fillText(titleLine, 76, titleY);
+          titleY += 54;
+          titleLine = word;
+        } else {
+          titleLine = next;
+        }
+      }
+      if (titleLine) ctx.fillText(titleLine, 76, titleY);
+
+      ctx.fillStyle = "#e8c486";
+      ctx.fillRect(76, titleY + 28, 88, 5);
+      ctx.fillStyle = "rgba(248,245,237,.9)";
+      ctx.font = "25px Arial";
+      const words = exhibit.boardText.split(/\s+/);
+      let line = "", y = titleY + 82;
+      for (const word of words) {
+        const next = line ? `${line} ${word}` : word;
+        if (ctx.measureText(next).width > 480 && line) {
+          ctx.fillText(line, 76, y);
+          y += 39;
+          line = word;
+        } else {
+          line = next;
+        }
+      }
+      if (line) ctx.fillText(line, 76, y);
+
+      drawExhibitArt(ctx, "photo");
+      ctx.fillStyle = "#e8c486";
+      ctx.font = "700 16px Arial";
+      ctx.fillText(exhibit.photoCaption, 616, 660, 360);
+      ctx.fillStyle = "rgba(255,255,255,.62)";
+      ctx.font = "14px Arial";
+      ctx.fillText(`Photo: ${exhibit.photoAuthor} · Wikimedia Commons`, 616, 684, 360);
+      ctx.fillStyle = "rgba(255,255,255,.58)";
+      ctx.font = "700 18px Arial";
+      ctx.fillText("ATLAS SPORTS ARCHIVE", 76, 710);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.userData.canvas = canvas;
+      return texture;
+    }
+
+    const exhibits = [
+      { x: -9.15, z: -12.5, title: "The first national team", year: "1956", subtitle: "Foundation", art: "foundation", photoUrl: "assets/sports-exhibits/larbi-benbarek.jpg", photoCaption: "Larbi Benbarek · archival Panini portrait, 1940s", photoAuthor: "Panini", photoLicense: "Public domain in Italy", photoSource: "https://commons.wikimedia.org/wiki/File:Larbi_Benbarek_-_2.jpg", photoLicenseUrl: "https://commons.wikimedia.org/wiki/Template:PD-Italy", boardText: "After independence, Morocco formed its football federation and began building a national team for the international stage.", stat: "A federation for a new nation",
+        text: "Morocco's football federation was founded after independence, giving the national team a formal place in the international game." },
+      { x: 9.15, z: -12.5, title: "African champions", year: "1976", subtitle: "AFCON", art: "trophy", photoUrl: "https://upload.wikimedia.org/wikipedia/commons/6/62/Ahmed_Faras_M%C3%A9xico_70_%28cropped%29.png", photoCaption: "Ahmed Faras · Panini México 70 portrait", photoAuthor: "Panini", photoLicense: "Public domain in Italy", photoSource: "https://commons.wikimedia.org/wiki/File:Ahmed_Faras_M%C3%A9xico_70_%28cropped%29.png", photoLicenseUrl: "https://commons.wikimedia.org/wiki/Template:PD-Italy", boardText: "Captain Ahmed Faras led Morocco to its first Africa Cup of Nations title in Ethiopia—a landmark for Moroccan football.", stat: "Morocco's first continental crown",
+        text: "Captain Ahmed Faras led Morocco to its first Africa Cup of Nations title, completing a landmark victory in Ethiopia." },
+      { x: -9.15, z: -5.5, title: "World Cup pioneers", year: "1986", subtitle: "Mexico", art: "stadium", photoUrl: "https://upload.wikimedia.org/wikipedia/commons/a/a8/Morocco_v_poland_1986_01.jpg", photoCaption: "Morocco vs Poland · 2 June 1986", photoAuthor: "El Gráfico #3481 · unknown photographer", photoLicense: "Public domain in Argentina and the United States", photoSource: "https://commons.wikimedia.org/wiki/File:Morocco_v_poland_1986_01.jpg", photoLicenseUrl: "https://commons.wikimedia.org/wiki/Template:PD-US-1978-89", boardText: "In Mexico, Morocco topped its group and became the first African team to reach the World Cup knockout stage.", stat: "First African group winners",
+        text: "Morocco became the first African team to win a men's World Cup group and the first from Africa to reach a knockout stage." },
+      { x: 9.15, z: -5.5, title: "A team for the world", year: "2018–2022", subtitle: "The Atlas Lions", art: "stadium", photoUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Iran-Morocco_by_soccer.ru_14.jpg/960px-Iran-Morocco_by_soccer.ru_14.jpg", photoCaption: "Iran vs Morocco · 2018 FIFA World Cup", photoAuthor: "Кирилл Венедиктов", photoLicense: "CC BY-SA 3.0", photoSource: "https://commons.wikimedia.org/wiki/File:Iran-Morocco_by_soccer.ru_14.jpg", photoLicenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/", boardText: "A new generation carried Morocco back to the world stage, with supporters at home and across the diaspora behind them.", stat: "One team, many stories",
+        text: "A new generation carried Morocco across the continent and onto football's biggest stage, connecting diaspora and homeland." },
+      { x: -9.15, z: 1.5, title: "The historic semi-final", year: "2022", subtitle: "Qatar", art: "qatar", photoUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/2/26/Ennesyri.jpg/960px-Ennesyri.jpg", photoCaption: "Youssef En-Nesyri · Morocco, 2023", photoAuthor: "Nawfel Ajari", photoLicense: "CC BY-SA 4.0", photoSource: "https://commons.wikimedia.org/wiki/File:Ennesyri.jpg", photoLicenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/", boardText: "Wins over Spain and Portugal took Morocco to the semi-finals—the first African and Arab nation to reach that stage.", stat: "First African and Arab semi-finalist",
+        text: "Morocco defeated Spain and Portugal in Qatar to become the first African and Arab nation to reach a men's World Cup semi-final." },
+      { x: 9.15, z: 1.5, title: "Beyond football", year: "2030", subtitle: "The next chapter", art: "flags", photoUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/0/09/Moulay_Abdellah_Stadium.jpg/960px-Moulay_Abdellah_Stadium.jpg", photoCaption: "Moulay Abdellah Stadium · Rabat, 2025", photoAuthor: "Reda Benkhadra", photoLicense: "CC BY-SA 4.0", photoSource: "https://commons.wikimedia.org/wiki/File:Moulay_Abdellah_Stadium.jpg", photoLicenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/", boardText: "Morocco, Portugal and Spain are set to co-host the 2030 FIFA World Cup, welcoming the tournament across three nations.", stat: "Morocco, Portugal and Spain",
+        text: "Morocco prepares to co-host the 2030 FIFA World Cup alongside Portugal and Spain, continuing a story that belongs to many generations." },
+      { x: -9.15, z: 8.5, title: "The Atlas Lions", year: "2022", subtitle: "Legacy", art: "supporters", photoUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d7/Angola_vs_Morocco_2013_AFCON.jpg/960px-Angola_vs_Morocco_2013_AFCON.jpg", photoCaption: "Morocco vs Angola · AFCON, 2013", photoAuthor: "Magharebia", photoLicense: "CC BY 2.0", photoSource: "https://commons.wikimedia.org/wiki/File:Angola_vs_Morocco_2013_AFCON.jpg", photoLicenseUrl: "https://creativecommons.org/licenses/by/2.0/", boardText: "The team's run brought players, supporters and the diaspora together around a shared sporting identity.", stat: "A nation connected",
+        text: "Morocco's football journey brought players, supporters and the diaspora together around a shared sporting identity." },
+      { x: 9.15, z: 8.5, title: "A shared 2030", year: "2030", subtitle: "Three nations", art: "flags", photoUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Moroccan_national_team_vs_Paraguay.jpg_%28cropped%29.jpg/960px-Moroccan_national_team_vs_Paraguay.jpg_%28cropped%29.jpg", photoCaption: "Morocco team vs Paraguay · 2026", photoAuthor: "Abdelali Bentarki", photoLicense: "CC BY-SA 4.0", photoSource: "https://commons.wikimedia.org/wiki/File:Moroccan_national_team_vs_Paraguay.jpg_%28cropped%29.jpg", photoLicenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/", boardText: "The next World Cup chapter brings Morocco, Portugal and Spain together to share the host role and welcome the world.", stat: "Morocco · Portugal · Spain",
+        text: "The next chapter of the World Cup story brings new stadiums, cultures and generations into one global celebration." }
+    ];
+
+    const interactive = [];
+    const photoLoader = new THREE.TextureLoader();
+    function makeExhibit(exhibit) {
+      const group = new THREE.Group();
+      const stand = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.2, 0.35), darkMat);
+      stand.position.y = 2;
+      stand.castShadow = true;
+      stand.receiveShadow = true;
+      group.add(stand);
+
+      const goldFrame = new THREE.Mesh(new THREE.BoxGeometry(4.35, 3.35, 0.42), goldMat);
+      goldFrame.position.y = 2;
+      goldFrame.position.z = 0.03;
+      group.add(goldFrame);
+      stand.position.z = 0.05;
+
+      const boardTexture = textCanvas(exhibit);
+      const frame = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.75, 2.75),
+        new THREE.MeshBasicMaterial({ map: boardTexture, toneMapped: false })
+      );
+      frame.position.set(0, 2.15, 0.29);
+      group.add(frame);
+
+      photoLoader.load(
+        exhibit.photoUrl,
+        photoTexture => {
+          photoTexture.colorSpace = THREE.SRGBColorSpace;
+          const aspect = photoTexture.image.width / photoTexture.image.height;
+          const width = Math.min(1.24, 1.48 * aspect);
+          const height = width / aspect;
+          const photo = new THREE.Mesh(
+            new THREE.PlaneGeometry(width, height),
+            new THREE.MeshBasicMaterial({ map: photoTexture, side: THREE.DoubleSide, toneMapped: false })
+          );
+          photo.position.set(1.05, 2.02, 0.35);
+          group.add(photo);
+        },
+        undefined,
+        error => {
+          const ctx = boardTexture.userData.canvas.getContext("2d");
+          drawExhibitArt(ctx, exhibit.art);
+          boardTexture.needsUpdate = true;
+          console.error(`Unable to load exhibit photograph for "${exhibit.title}"`, error);
+        }
+      );
+
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.75, 1.15), goldMat);
+      plinth.position.set(0, 0.375, 0);
+      plinth.castShadow = true;
+      group.add(plinth);
+
+      const marker = new THREE.Mesh(
+        new THREE.CylinderGeometry(.12, .12, .12, 20),
+        new THREE.MeshStandardMaterial({ color: 0xe8c486, emissive: 0x5c451d, emissiveIntensity: 0.35 })
+      );
+      marker.position.set(0, 1.05, 0);
+      group.add(marker);
+
+      group.position.set(exhibit.x, 0, exhibit.z);
+      group.rotation.y = exhibit.x < 0 ? Math.PI / 2 : -Math.PI / 2;
+      scene.add(group);
+      exhibit.object = group;
+      interactive.push(exhibit);
+      colliders.push({
+        minX: exhibit.x - 1.25, maxX: exhibit.x + 1.25,
+        minZ: exhibit.z - 2.55, maxZ: exhibit.z + 2.55
+      });
+    }
+    exhibits.forEach(makeExhibit);
+
+    function trophy(x, z, scale = 1) {
+      const group = new THREE.Group();
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(.55, .38, 1.2, 24), goldMat);
+      cup.position.y = 1.45;
+      cup.castShadow = true;
+      group.add(cup);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(.11, .22, .7, 16), goldMat);
+      stem.position.y = .55;
+      group.add(stem);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(.55, .7, .25, 24), darkMat);
+      base.position.y = .125;
+      base.castShadow = true;
+      group.add(base);
+      group.position.set(x, 0, z);
+      group.scale.setScalar(scale);
+      scene.add(group);
+    }
+    trophy(-9.2, 10.5, .8); trophy(9.2, 10.5, .8);
+
+    const controls = new PointerLockControls(camera, document.body);
+    scene.add(controls.object);
+    const keys = {};
+    let canMove = false;
+    const enter = document.getElementById("enter");
+    const intro = document.getElementById("intro");
+    const hud = document.getElementById("hud");
+
+    enter.addEventListener("click", () => {
+      controls.lock();
+      intro.classList.add("hidden");
+    });
+    controls.addEventListener("lock", () => { canMove = true; hud.textContent = "Hall 01 · Mouse active"; });
+    controls.addEventListener("unlock", () => { canMove = false; hud.textContent = "Hall 01 · Click enter to resume"; });
+
+    document.addEventListener("keydown", event => {
+      keys[event.code] = true;
+      if (event.code === "KeyE" && nearestExhibit) openExhibit(nearestExhibit);
+    });
+    document.addEventListener("keyup", event => {
+      keys[event.code] = false;
+    });
+
+    const factPanel = document.getElementById("factPanel");
+    const closePanel = document.getElementById("closePanel");
+    const factYear = document.getElementById("factYear");
+    const factTitle = document.getElementById("factTitle");
+    const factText = document.getElementById("factText");
+    const factStat = document.getElementById("factStat");
+    const photoCredit = document.getElementById("photoCredit");
+    const prompt = document.getElementById("prompt");
+    let nearestExhibit = null;
+
+    function openExhibit(exhibit) {
+      factYear.textContent = exhibit.year;
+      factTitle.textContent = exhibit.title;
+      factText.textContent = exhibit.text;
+      factStat.textContent = exhibit.stat;
+      const sourceLink = document.createElement("a");
+      sourceLink.href = exhibit.photoSource;
+      sourceLink.target = "_blank";
+      sourceLink.rel = "noopener noreferrer";
+      sourceLink.textContent = "source";
+      const licenseLink = document.createElement("a");
+      licenseLink.href = exhibit.photoLicenseUrl;
+      licenseLink.target = "_blank";
+      licenseLink.rel = "noopener noreferrer";
+      licenseLink.textContent = exhibit.photoLicense;
+      photoCredit.replaceChildren(
+        document.createTextNode(`Photo: ${exhibit.photoAuthor} · `),
+        sourceLink,
+        document.createTextNode(" · "),
+        licenseLink
+      );
+      factPanel.classList.add("open");
+    }
+    closePanel.addEventListener("click", () => factPanel.classList.remove("open"));
+
+    const raycaster = new THREE.Raycaster();
+    raycaster.far = 4.2;
+    const clock = new THREE.Clock();
+
+    function blocked(x, z) {
+      return colliders.some(box =>
+        x > box.minX && x < box.maxX && z > box.minZ && z < box.maxZ
+      );
+    }
+
+    function movePlayer(delta) {
+      if (!canMove && !matchMobile()) return;
+      const speed = keys.ShiftLeft || keys.ShiftRight ? 6.2 : 4.2;
+      const beforeX = camera.position.x;
+      const beforeZ = camera.position.z;
+
+      if (keys.KeyW || keys.ArrowUp) controls.moveForward(speed * delta);
+      if (keys.KeyS || keys.ArrowDown) controls.moveForward(-speed * delta);
+      if (keys.KeyA || keys.ArrowLeft) controls.moveRight(-speed * delta);
+      if (keys.KeyD || keys.ArrowRight) controls.moveRight(speed * delta);
+
+      if (blocked(camera.position.x, camera.position.z)) {
+        camera.position.x = beforeX;
+        camera.position.z = beforeZ;
+      }
+      camera.position.y = 1.65;
+    }
+
+    function matchMobile() {
+      return matchMedia("(max-width: 720px)").matches;
+    }
+
+    document.querySelectorAll("[data-move]").forEach(button => {
+      const code = {
+        forward: "KeyW",
+        backward: "KeyS",
+        left: "KeyA",
+        right: "KeyD"
+      }[button.dataset.move];
+      const start = event => { event.preventEvent?.(); keys[code] = true; canMove = true; };
+      const stop = () => { keys[code] = false; };
+      button.addEventListener("pointerdown", start);
+      button.addEventListener("pointerup", stop);
+      button.addEventListener("pointercancel", stop);
+      button.addEventListener("pointerleave", stop);
+    });
+
+    const lookZone = document.getElementById("mobileLook");
+    let lookPointer = null;
+    let lookX = 0;
+    let lookY = 0;
+    lookZone.addEventListener("pointerdown", event => {
+      lookPointer = event.pointerId;
+      lookX = event.clientX;
+      lookY = event.clientY;
+      lookZone.setPointerCapture(event.pointerId);
+    });
+    lookZone.addEventListener("pointermove", event => {
+      if (event.pointerId !== lookPointer) return;
+      const dx = event.clientX - lookX;
+      const dy = event.clientY - lookY;
+      lookX = event.clientX;
+      lookY = event.clientY;
+      camera.rotation.order = "YXZ";
+      camera.rotation.y -= dx * 0.004;
+      camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - dy * 0.003, -1.2, 1.2);
+    });
+    lookZone.addEventListener("pointerup", () => { lookPointer = null; });
+
+    function updateInteraction() {
+      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+      const targets = interactive.map(exhibit => exhibit.object);
+      const hits = raycaster.intersectObjects(targets, true);
+      nearestExhibit = null;
+
+      if (hits.length) {
+        let top = hits[0].object;
+        while (top.parent && top.parent !== scene) top = top.parent;
+        nearestExhibit = interactive.find(exhibit => exhibit.object === top) || null;
+      }
+      if (nearestExhibit) {
+        prompt.querySelector("span").textContent = `Explore: ${nearestExhibit.title}`;
+        prompt.classList.add("visible");
+      } else {
+        prompt.classList.remove("visible");
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = Math.min(clock.getDelta(), 0.05);
+      movePlayer(delta);
+      updateInteraction();
+      renderer.render(scene, camera);
+    }
+
+    addEventListener("resize", () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    });
+
+    document.getElementById("loading").classList.add("done");
+    animate();
+  </script>
+</body>
+</html>
+

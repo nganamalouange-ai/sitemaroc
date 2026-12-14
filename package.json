@@ -1,0 +1,11 @@
+{
+  "name": "morocco-2030-travel-guide",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
